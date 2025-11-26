@@ -1,0 +1,50 @@
+version: '3.8'
+
+services:
+  db:
+    image: gvenzl/oracle-xe:21-slim
+    container_name: cms_oracle
+    environment:
+      # PDB name used by the app (matches `DB_SERVICE_NAME`)
+      ORACLE_PDB: FREEPDB1
+      # SYS/SYSTEM password – keep in sync with `DB_PASSWORD`
+      ORACLE_PASSWORD: anupam123
+    ports:
+      - "1521:1521"
+      - "5500:5500"
+    volumes:
+      - oracle-data:/opt/oracle/oradata
+    healthcheck:
+      test: ["CMD-SHELL", "echo 'select 1 from dual;' | sqlplus -s system/${ORACLE_PASSWORD}@//localhost:1521/${ORACLE_PDB} >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 30s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: cms_api
+    ports:
+      - "3000:3000"
+    environment:
+      DB_TYPE: oracle
+      DB_HOST: db
+      DB_PORT: 1521
+      DB_USERNAME: anupam
+      DB_PASSWORD: anupam123
+      DB_SERVICE_NAME: FREEPDB1
+      DB_SYNCHRONIZE: "true"
+      NODE_ENV: production
+    depends_on:
+      db:
+        condition: service_healthy
+    # If you have Oracle Instant Client extracted on the host, mount it here.
+    # Example: create ./instantclient containing instantclient_21_*.so files
+    # then uncomment the volume below so node-oracledb can find the client libs.
+    # volumes:
+    #   - ./instantclient:/opt/oracle:ro
+
+volumes:
+  oracle-data:
+    driver: local
